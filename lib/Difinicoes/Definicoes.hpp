@@ -11,10 +11,7 @@
 #include <RTClib.h>
 #include <DallasTemperature.h>
 #include <OneWire.h>
-#include <BH1750.h>
 #include <Adafruit_AHTX0.h>
-#include <SoftwareSerial.h>
-#include <TinyGPS++.h>
 
 #define RAIO_METROS 0.105f                // Circunferência do anemometro digital
 #define CIRCUNFERENCIA(raio) 2.0*raio*PI  // Cálculo da circunferência do anemometro digital
