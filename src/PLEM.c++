@@ -1,60 +1,69 @@
-// Inclusão de bibliotecas próprias
 #include "Definicoes.hpp"
 #include "GArquivo.hpp"
 #include "GLCD.hpp"
 #include "LeiturasPLEM.hpp"
 
-// Obejtos de Classes 
-LiquidCrystal_I2C_STEM lcd(0x27, 16, 2);  // Obejto para o sensor de LCD
-RTC_DS3231 rtc;                           // Obejto para o módulo de Tempo
-OneWire oneWire(PIN_GLOBO);               // Obejto para o sensor de Temperatura(Globo)
-DallasTemperature sensors(&oneWire);      // Obejto para o sensor de Temperatura(Globo)
-//BH1750 lightMeter;                        // Obejto para o sensor de Luz
-Adafruit_AHTX0 aht;                       // Obejto para o sensor Humidade e Temperatura
-TinyGPSPlus gps;                          // Obejto para o sensor GPS
-SoftwareSerial gpsSerial(PIN_GPS_RX, PIN_GPS_TX);              // Serial2 configurada como interface de comunicação com o GPS
+// Objetos de Classes 
+LiquidCrystal_I2C_STEM lcd(0x27, 16, 2);  
+RTC_DS3231 rtc;                            
+OneWire oneWire(PIN_GLOBO);               
+DallasTemperature sensors(&oneWire);      
+Adafruit_AHTX0 aht;                       
 SdFat sd;
 File32 dataFile;
-PLEMOutput outputValues; // Colocar no Global pq ta reiniciando as variaveis
+PLEMOutput outputValues; 
 
-// Variaveis Globais
+// Variáveis Globais
 unsigned long tempsensor = 0;
-LCDImpressao estadoLCD = CO2;
+LCDImpressao estadoLCD = TEMPERATURA; 
 
 
-// SETUP E LOOP
 void setup()
 {
-  // Inicia a comunicação Serial
-  //Serial.begin(9600);
+  Serial.begin(115200);
+
+  pinMode(PIN_ENTER, INPUT_PULLUP);
+  pinMode(PIN_SET_TIME, INPUT_PULLUP);
 
   // Inicializa o Display LCD
   lcd.init();
   lcd.backlight();
-  
-  // Módulo RTC
-  rtc.begin();
-  
-  DateTime now = rtc.now(); 
-  imprimeDataHora(&lcd, now.day(),now.month(),now.year(),now.hour(),now.minute());
-  delay(10000);
-  
 
-  if (!sd.begin(PIN_SD_CS)) {
-    Cursor(&lcd, 0, 0, 1);
-    lcd.print("Err file");
-    while (1); // Trava o código se o SD não for detectado
+  // Módulo RTC
+  if (!rtc.begin()) {
+    lcd.print("RTC nao achado");
+    while(1);
+  }
+  
+  // Mostra a hora por 10 segundos no boot
+  DateTime now = rtc.now(); 
+  imprimeDataHora(&lcd, now.day(), now.month(), now.year(), now.hour(), now.minute());
+  
+  unsigned long tempoBoot = millis();
+  while (millis() - tempoBoot < 10000) {
+    if (digitalRead(PIN_ENTER) == LOW) { // Se apertar durante o boot
+      delay(50); // debounce
+      if (digitalRead(PIN_ENTER) == LOW) {
+        inicia_botao(&lcd, &rtc); // Chama o ajuste
+        break; // Sai da espera dos 10 segundos e continua ligando
+      }
+    }
   }
 
-  dataFile.open("/PLEMS.CSV", O_WRITE | O_CREAT | O_APPEND);
-  dataFile.write("ano;mes;dia;hora;min;sec;lat;lon;vent_ms;tmp;hum;uv;co2;db;tmp_glb\n");;
+  // Inicializa o SD Card (Pino CS definido no Definicoes.hpp)
+  if (!sd.begin(PIN_SD_CS, SD_SCK_MHZ(4))) { // mudei de 16 para 4 devido a truncamentode dados. Mesmo com o SD inserido dava erro
+    Cursor(&lcd, 0, 0, true);
+    lcd.print("Erro SD Card");
+    while (1); 
+  }
 
-  // Incializa o Sensor do GPS
-  gpsSerial.begin(9600);
+  // Abre o arquivo e escreve o cabeçalho APENAS com o que você tem
+  if (dataFile.open("/PLEMS.CSV", O_WRITE | O_CREAT | O_APPEND)) {
+    // Cabeçalho limpo: Data/Hora, Vento, Temp Ar, Humidade, Temp Globo
+    dataFile.println("ano;mes;dia;hora;min;sec;vent_ms;tmp_ar;hum;tmp_glb");
+    dataFile.close(); // Fecha para garantir a gravação física
+  }
 
-  // Incializa o Sensor de Iluminância
-  //lightMeter.begin();
-  
   // Inicializa os sensores de temperatura
   sensors.begin();
   aht.begin();
@@ -62,26 +71,25 @@ void setup()
 
 void loop()
 {
-  DateTime now = rtc.now(); // Valor atual de data e hora fornecido pelo RTC
+  DateTime now = rtc.now(); 
 
-  // controla o fluxo de informação dos sensores
+  // Controle de tempo (Executa a cada 5 segundos)
   if (millis() - tempsensor >= 5000)
-{
-   Co2(&outputValues);
-   TempGlb(&outputValues, &sensors);
-   //QueHajaLuz(&outputValues, &lightMeter);
-   Ruido(&outputValues);
-   temperaturahumidade(&outputValues, &aht);
-   medirVelocidadeVento(&outputValues);
-   uv(&outputValues);
-   Display(outputValues, &lcd, &estadoLCD);
-   Salva_sd(now, outputValues, &dataFile); 
-   //tempsensor = millis();
-   tempsensor += 5000;
+  {
+    // Realiza as leituras que sobraram
+    TempGlb(&outputValues, &sensors);      // Temperatura do Globo (varetinha)
+    temperaturahumidade(&outputValues, &aht); // AHTX0 (Ar e Humidade)
+    medirVelocidadeVento(&outputValues);    // Rev-C (Anemômetro)
+
+    // Atualiza LCD e salva no SD
+    Display(outputValues, &lcd, &estadoLCD);
+    
+    // Abrir, escrever e fechar é mais seguro para não perder dados
+    if (dataFile.open("/PLEMS.CSV", O_WRITE | O_APPEND)) {
+       Salva_sd(now, outputValues, &dataFile); 
+       dataFile.close(); 
+    }
+
+    tempsensor = millis();
   }
-
-  //retirar a obrigação do GPS
-  GPS(&outputValues, &lcd, &gps, &gpsSerial); //Não funciona dentro do if de controle de tempo
 }
-
-

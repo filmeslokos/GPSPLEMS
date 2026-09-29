@@ -6,6 +6,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <RTClib.h>
+#include <SdFat.h>
 #include "Definicoes.hpp"
 #include "GLCD.hpp"
 

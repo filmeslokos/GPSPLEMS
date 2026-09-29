@@ -7,13 +7,10 @@
 
 typedef enum __lcd_impressao__
 {
-  CO2 = 0,
-  TEMPERATURA,
-  ILUMINANCIA,
-  RUIDO_AMBIENTE,
+TEMPERATURA = 0, // Começamos pela Temperatura
   HUMIDADE,
   VELOCIDADE_VENTO,
-  UV
+  TEMPERATURA_GLOBO
 } LCDImpressao;
 
 void Display(PLEMOutput output, LiquidCrystal_I2C_STEM* lcd, LCDImpressao* estadoLCD);

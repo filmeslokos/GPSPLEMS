@@ -20,31 +20,19 @@ void Display(PLEMOutput output, LiquidCrystal_I2C_STEM *lcd, LCDImpressao *estad
 
   switch (*estadoLCD)
   {
-  case CO2:
-    lcd->print("CO2");
-    Cursor(lcd, 0, 1, false);
-    lcd->print((output.co2ppm));
-    Cursor(lcd, 4, 1, false);
-    lcd->print("ppm");
-    *estadoLCD = TEMPERATURA;
-    break;
-  case TEMPERATURA:
+  
+    case TEMPERATURA:
+    
     lcd->print("Temp");
     Cursor(lcd, 0, 1, false);
     lcd->print((output.temperatura));
     Cursor(lcd, 6, 1, false);
     lcd->print("C");
-    *estadoLCD = RUIDO_AMBIENTE;
-    break;
-  case RUIDO_AMBIENTE:
-    lcd->print("Ruido");
-    Cursor(lcd, 0, 1, false);
-    lcd->print((output.dB));
-     Cursor(lcd, 4, 1, false);
-    lcd->print("dB");
     *estadoLCD = HUMIDADE;
     break;
-  case HUMIDADE:
+  
+    case HUMIDADE:
+    
     lcd->print("Hum");
     Cursor(lcd, 0, 1, false);
     lcd->print((output.humidade));
@@ -52,24 +40,27 @@ void Display(PLEMOutput output, LiquidCrystal_I2C_STEM *lcd, LCDImpressao *estad
     lcd->print("%");
     *estadoLCD = VELOCIDADE_VENTO;
     break;
-  case VELOCIDADE_VENTO:
+  
+    case VELOCIDADE_VENTO:
+    
     lcd->print("Vel Vento");
     Cursor(lcd, 0, 1, false);
     lcd->print((output.velocidadeVento));
     Cursor(lcd, 6, 1, false);
     lcd->print("m/s");
-    *estadoLCD = UV;
-    break;
-    
-    case UV:
-    lcd->print("UV");
+    *estadoLCD = TEMPERATURA_GLOBO; // Diz claramente para onde ir
+    break;                    // Diz claramente para parar aqui
+  
+    case TEMPERATURA_GLOBO:
+   
+    lcd->print("temp globo");
     Cursor(lcd, 0, 1, false);
-    lcd->print(output.uv,2);
-    Cursor(lcd, 5, 1, false);
-    lcd->print("W/cm^2");
-  default:
-    *estadoLCD = CO2;
-  }
+    lcd->print(output.tempC);
+    Cursor(lcd, 6, 1, false);
+    lcd->print("C");
+    *estadoLCD = TEMPERATURA;
+    break;
+    }
 }
 
 /*
